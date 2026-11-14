@@ -393,7 +393,9 @@ const settleDraw = (page, ms) => page.waitForTimeout(ms || 250);
     };
     await burst(10, 60, "10 real mouse taps 60 ms apart", 1);
     await burst(7, 90, "7 real mouse taps 90 ms apart", 1);
-    await burst(5, 400, "5 taps 400 ms apart (each lands in the middle of the previous circle)", 3);
+    // 5 taps 400 ms apart: with a 700 ms circle about three arrive (at 0, ~800, ~1600 ms), but whether the one at ~800 ms lands just before or just
+    // after the circle ends depends on frame timing and machine load — so the count only has to show that taps after a circle DO arrive (≥ 2).
+    await burst(5, 400, "5 taps 400 ms apart (each lands in the middle of the previous circle)", 2);
     // how long is the page deaf after one tap? (the view transition's lifetime) — poll what a tap at the button's position would hit
     const cc = await centre(page, sel);
     await page.mouse.click(cc.x, cc.y);

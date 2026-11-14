@@ -56,7 +56,21 @@ REBUILT.Toast = (function () {
       });
     }
     timer = setTimeout(dismiss, opts.duration || (opts.action ? 6500 : 3200));
+    toast.__dismiss = dismiss;
+    trimStack(el, toast);
     return { dismiss };
+  }
+
+  /** A burst of quick actions (ticking a row of habits, say) must not pile toasts over the screen: keep at most MAX_VISIBLE.
+      The oldest one goes first, and a toast that carries an «undo» button is kept as long as there is any other to drop. */
+  const MAX_VISIBLE = 3;
+  function trimStack(el, newest) {
+    const live = Array.from(el.querySelectorAll(".toast:not(.toast--out)")).filter((t) => t !== newest);
+    while (live.length + 1 > MAX_VISIBLE) {
+      const i = live.findIndex((t) => !t.querySelector(".toast__action"));
+      const victim = live.splice(i >= 0 ? i : 0, 1)[0];
+      if (victim && victim.__dismiss) victim.__dismiss(); else if (victim) victim.remove();
+    }
   }
 
   function xpGain(amount) {
