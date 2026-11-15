@@ -113,13 +113,23 @@ jobs:
           SHA7="${GITHUB_SHA::7}"
           html="$(curl -fsS -H 'Cache-Control: no-cache' "$URL?v=$GITHUB_SHA")"
           echo "$html" | grep -q "js/i18n.js?v=$SHA7" || { echo "::error::the served index.html does not reference this commit's files (js/i18n.js?v=$SHA7)"; exit 1; }
+          # GitHub Pages sometimes answers with a transient 5xx (or nothing). Such an answer is retried (6 tries, 10 s apart);
+          # any other answer is final, so a 200 on a private path still fails the job.
+          status() {
+            local c t
+            for t in 1 2 3 4 5 6; do
+              c="$(curl -s -o /dev/null -w '%{http_code}' "$1")"
+              case "$c" in 5*|000) sleep 10 ;; *) break ;; esac
+            done
+            echo "$c"
+          }
           for f in js/i18n.js js/app.js js/locales/en/common.js js/locales/ar/common.js css/tokens.css; do
-            code="$(curl -s -o /dev/null -w '%{http_code}' "$URL$f?v=$SHA7")"
+            code="$(status "$URL$f?v=$SHA7")"
             echo "GET /$f?v=$SHA7 -> $code"
             [ "$code" = "200" ] || { echo "::error::/$f must be served (got $code)"; exit 1; }
           done
           for p in CNAME supabase/README.md tests/auth.test.js docs/ENVIRONMENTS.md scripts/release.sh .github/workflows/pages.yml; do
-            code="$(curl -s -o /dev/null -w '%{http_code}' "$URL$p")"
+            code="$(status "$URL$p")"
             echo "GET /$p -> $code"
             [ "$code" = "404" ] || { echo "::error::/$p must not be served (got $code)"; exit 1; }
           done
