@@ -26,6 +26,10 @@ A result is `PASS`, `FAIL`, `NOT IMPLEMENTED` (a feature the build does not have
 * Every screen × Arabic / English × empty / demo account: no `NaN` / `undefined` / raw translation key, `lang` and `dir` correct,
   no horizontal overflow at ten widths from 320 to 1920 px.
 * Android profiles (Pixel 7, 360 × 640, touch, landscape): content can be scrolled above the bottom bar, the dialog fits the screen.
+* Sign-in screen (against the in-page auth double): an unknown e-mail and a wrong password show the same message (no account
+  enumeration); empty fields are refused inline; the button shows a busy state; four rapid submits send one request; reload keeps the
+  session; sign-out leaves nothing on the device; signing in again works; a reload while a sign-in is in flight ends on the landing
+  screen with no half session and no stuck spinner.
 * Connected: every row the app writes carries the signed-in user's id; reload restores everything from the server (the browser keeps no
   copy); a dead network ends on the «no connection» screen with a try-again button and nothing half-written; a write the server refuses
   shows a clear message and no raw SQL.

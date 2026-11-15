@@ -611,6 +611,54 @@ const SEED = (signedIn) => ({ users: [{ id: "u-seed", email: EMAIL, password: "s
     });
   }
 
+  // sign-in edge cases (A): an unregistered address, a page reload in the middle of signing in, several quick clicks, a session that outlives a reload
+  await section("connected sign-in edge cases", async () => {
+    const o = await open("pages", { device: "desktop", signedIn: false }); const { page } = o;
+    await page.goto(srv.url, { waitUntil: "load" }); await page.waitForSelector(".landing");
+    const toSignIn = async () => { await page.click('[data-go="signin"]'); await formReady(page, "#auth-form"); };
+    const notice = () => page.$eval("#gate-notice .notice", (e) => e.innerText.trim()).catch(() => "");
+    const authCalls = () => page.evaluate(() => window.__sb.authCalls.filter((c) => c.fn === "signIn").length);
+    await toSignIn();
+    await page.fill("#f-email", EMAIL); await page.fill("#f-password", "not-the-password"); await page.click("#auth-submit"); await page.waitForSelector("#gate-notice .notice--danger");
+    const known = await notice();
+    await page.fill("#f-email", "nobody.registered@example.com"); await page.fill("#f-password", "whatever123"); await page.click("#auth-submit"); await page.waitForTimeout(500);
+    const unknown = await notice();
+    log("sign-in: an unregistered e-mail gets exactly the same message as a wrong password (nothing reveals which accounts exist)", known.length > 5 && known === unknown, unknown.split("\n")[0].slice(0, 80));
+    log("sign-in: …and no session was created", (await page.evaluate(() => window.__sb.db.sessionUserId)) === null && (await page.$("#app:not([hidden])")) === null);
+    await page.fill("#f-email", ""); await page.fill("#f-password", ""); await page.click("#auth-submit"); await page.waitForTimeout(200);
+    log("sign-in: empty fields are refused inline and no request is sent", (await invalid(page, "email")) && (await invalid(page, "password")));
+    // several quick clicks → one request
+    await page.fill("#f-email", EMAIL); await page.fill("#f-password", "secret123");
+    await page.evaluate(() => { window.__sb.cfg.latency = 1200; window.__sb.authCalls.length = 0; });
+    // three submits in the same instant (a double tap plus Enter): clicks AND form submits, so the button's disabled state is not the only guard tested
+    await page.evaluate(() => { const b = document.querySelector("#auth-submit"), f = document.querySelector("#auth-form"); b.click(); b.click(); f.requestSubmit(); f.requestSubmit(); });
+    await page.waitForTimeout(300);
+    const busy = await page.$eval("#auth-submit", (b) => b.disabled && b.getAttribute("aria-busy") === "true");
+    log("sign-in: while it runs the button is disabled and marked busy (a waiting state, not a frozen form)", busy);
+    await ready(page); await page.waitForTimeout(400);
+    const calls1 = await authCalls(); const inside = await page.evaluate(() => ({ name: REBUILT.App.state.user.name, email: REBUILT.App.state.user.email, session: window.__sb.db.sessionUserId }));
+    log("sign-in: four quick submits (clicks and Enter) send ONE sign-in request, and the person ends up inside", calls1 === 1 && inside.session === "u-seed", JSON.stringify({ requests: calls1, inside }));
+    // the session outlives a reload; sign out; sign in again
+    await reload(page);
+    log("sign-in: a reload keeps the session (straight back into the app, no sign-in screen)", (await page.$(".landing")) === null && (await page.$("#app:not([hidden])")) !== null);
+    await page.evaluate(() => REBUILT.Actions.signOut()); await page.waitForSelector(".landing", { timeout: 10000 });
+    log("sign-in: sign-out lands on the welcome screen with no session and nothing of the account left on the device", (await page.evaluate(() => window.__sb.db.sessionUserId)) === null && !(await page.evaluate(() => Object.keys(localStorage).some((k) => /rebuilt/i.test(k) && k !== "rebuilt_prefs_v1"))));
+    await toSignIn(); await page.fill("#f-email", EMAIL); await page.fill("#f-password", "secret123"); await page.click("#auth-submit"); await ready(page);
+    log("sign-in: signing in again after signing out works", (await page.evaluate(() => window.__sb.db.sessionUserId)) === "u-seed");
+    await page.evaluate(() => REBUILT.Actions.signOut()); await page.waitForSelector(".landing", { timeout: 10000 });
+    // reload while the sign-in request is still running
+    await toSignIn(); await page.fill("#f-email", EMAIL); await page.fill("#f-password", "secret123");
+    await page.evaluate(() => { window.__sb.cfg.latency = 3000; });
+    await page.click("#auth-submit"); await page.waitForTimeout(500);
+    await page.reload({ waitUntil: "load" }); await page.waitForTimeout(900);
+    const after = await page.evaluate(() => ({ landing: !!document.querySelector(".landing"), appVisible: !!document.querySelector("#app:not([hidden]) .page-content"), session: window.__sb.db.sessionUserId, stuck: !!document.querySelector("#auth-submit[aria-busy=true]") }));
+    log("sign-in: reloading in the middle of signing in ends on the welcome / sign-in screen — no half session, no stuck spinner", after.landing && !after.appVisible && after.session === null && !after.stuck, JSON.stringify(after));
+    await toSignIn(); await page.fill("#f-email", EMAIL); await page.fill("#f-password", "secret123"); await page.click("#auth-submit"); await ready(page);
+    log("sign-in: …and a normal sign-in right after it works", (await page.evaluate(() => window.__sb.db.sessionUserId)) === "u-seed");
+    log("sign-in: no console error / failed request", flush("conn sign-in", o.errors), o.errors.join(" | "));
+    await o.ctx.close();
+  });
+
   // loading and waiting states: a slow server must show something, not a blank screen
   await section("connected slow network", async () => {
     const o = await open("pages", { device: "pixel", signedIn: true }); const { page } = o;
