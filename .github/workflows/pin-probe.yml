@@ -1,0 +1,78 @@
+# TEMPORARY. It lives only on the branch security/phase-b and is deleted before anything is merged.
+#
+# The question it answers, with values taken from the real services and nothing guessed:
+#   1. Which supabase-js version does the floating "@2" in index.html mean today?  (jsDelivr's answer vs npm's answer)
+#   2. Do the file inside the npm package and the file jsDelivr serves have identical bytes, and what is their SRI hash?
+#
+# It prints public facts only (versions, hashes, response headers). It uses no secret, it cannot publish anything
+# (permissions: contents: read), it does not run on main, and nothing it rewrites in the runner's copy is committed.
+name: pin-probe (temporary, security/phase-b only)
+
+on:
+  push:
+    branches: [security/phase-b]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 1. Which version does "@2" mean today (jsDelivr vs npm)?
+        run: |
+          set -euo pipefail
+          echo "--- jsDelivr resolves @2 to:"
+          curl -fsSL "https://data.jsdelivr.com/v1/packages/npm/@supabase/supabase-js/resolved?specifier=2" | tee jsd.json
+          echo
+          echo "--- npm dist-tags:"
+          npm view @supabase/supabase-js dist-tags --json
+          npm view "@supabase/supabase-js@2" version --json > npm2.json
+          python3 -I - <<'PY' | tee resolved.txt
+          import json, re
+          jsd = json.load(open("jsd.json"))["version"]
+          v = json.load(open("npm2.json"))
+          v = v if isinstance(v, list) else [v]
+          stable = [x for x in v if re.fullmatch(r"\d+\.\d+\.\d+", x)]
+          npm_latest = max(stable, key=lambda s: tuple(int(p) for p in s.split(".")))
+          print("jsdelivr=" + jsd)
+          print("npm=" + npm_latest)
+          print("AGREE" if jsd == npm_latest else "DISAGREE")
+          PY
+          grep -q '^AGREE$' resolved.txt || { echo "STOP: jsDelivr and npm disagree about what @2 means"; exit 1; }
+          echo "VERSION=$(sed -n 's/^npm=//p' resolved.txt)" >> "$GITHUB_ENV"
+
+      - name: 2. Hash the npm file and the CDN file (the script stops if they differ)
+        run: |
+          set -euo pipefail
+          echo "version under test: $VERSION"
+          bash scripts/pin-supabase-js.sh "$VERSION" | tee pin.txt
+          echo "--- what the script would change in index.html (runner copy only):"
+          git --no-pager diff --stat -- index.html
+          git --no-pager diff -U0 -- index.html | grep -E '^[+-] *<script' || true
+
+      - name: 3. Extra public facts about the file that would be pinned
+        run: |
+          set -euo pipefail
+          URL="$(sed -n 's/^pinned: <script src="\([^"]*\)".*/\1/p' pin.txt)"
+          echo "url: $URL"
+          curl -fsSL -D headers.txt -o cdn.js "$URL"
+          grep -i -E '^(HTTP|content-type|cache-control|etag|x-jsd-version|content-length|access-control-allow-origin)' headers.txt || true
+          echo "bytes: $(wc -c < cdn.js)"
+          echo "sha256 (hex): $(openssl dgst -sha256 cdn.js | awk '{print $2}')"
+          echo "--- npm record of that version:"
+          npm view "@supabase/supabase-js@$VERSION" dist.integrity dist.shasum --json
+          npm view @supabase/supabase-js time --json | python3 -I -c 'import json,sys; print("published:", json.load(sys.stdin)[sys.argv[1]])' "$VERSION"
+
+      - name: 4. If index.html is already pinned, re-check it against the CDN
+        run: |
+          set -euo pipefail
+          if git show HEAD:index.html | grep -q 'integrity='; then
+            git checkout -- index.html
+            bash scripts/pin-supabase-js.sh --check
+          else
+            echo "index.html is not pinned yet (expected on the first run)"
+          fi
