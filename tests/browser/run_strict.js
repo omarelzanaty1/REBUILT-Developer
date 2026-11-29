@@ -12,6 +12,7 @@
 //   dev + profile empty       → deliberate local mode, exactly as shipped
 //   stable                    → unchanged: no strict mode (write failures stay silent, a down server falls back to the mirror)
 const { launch, ROOT, OUT, TESTS } = require('./_env');
+const { siteFile } = require('./_site');   // index.html is served without the SRI attributes (the library is a test double here)
 const fs = require('fs'), path = require('path');
 const FAKE = fs.readFileSync(TESTS + '/fake-supabase.js', 'utf8');
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.json':'application/json', '.webmanifest':'application/manifest+json' };
@@ -83,7 +84,7 @@ const POISON = JSON.stringify({
         let p = decodeURIComponent(u.pathname.slice(prefix.length)); if (p === '' || p === '/') p = '/index.html';
         const f = path.join(ROOT, p);
         if (!f.startsWith(ROOT) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
-        let body = fs.readFileSync(f);
+        let body = siteFile(f);
         if (p === '/js/supabaseClient.js' && base === DEV_BASE && !o.shipped) body = Buffer.from(profileClient(body.toString('utf8'), !!o.filled));   // shipped: the file exactly as the repository holds it
         return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body });
       }

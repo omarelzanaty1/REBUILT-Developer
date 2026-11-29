@@ -6,6 +6,7 @@
 // LOCAL SIMULATION: it proves what the app sends and how it reacts to each answer. What the real project
 // answers is checked separately (SQL/HTTP checks and Supabase logs).
 const { launch, ROOT, OUT, TESTS } = require('./_env');
+const { siteFile } = require('./_site');   // index.html is served without the SRI attributes (the library is a test double here)
 const fs = require('fs'), path = require('path');
 const FAKE = fs.readFileSync(TESTS + '/fake-supabase.js', 'utf8');
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.json':'application/json', '.webmanifest':'application/manifest+json' };
@@ -65,7 +66,7 @@ const google = (extra) => Object.assign({ enabled: true, manualLinking: true, ac
         if (p === '' || p === 'index.html') p = 'index.html';
         const f = path.join(ROOT, decodeURIComponent(p));
         if (!f.startsWith(ROOT) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
-        return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+        return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: siteFile(f) });
       }
       if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') { s.localhostHits.push(u.href); return route.abort('connectionrefused'); }
       if (/\.supabase\.co$/.test(u.hostname) && u.pathname === '/auth/v1/settings') {

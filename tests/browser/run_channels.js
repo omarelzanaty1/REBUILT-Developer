@@ -5,6 +5,7 @@
 //   the Developer site     → the DEVELOPMENT project (REBUILT-Dev) in strict mode - and nothing else, never production
 //   every other address    → no project at all (local mode), no request to any *.supabase.co host, noindex on development
 const { launch, ROOT, OUT, TESTS } = require('./_env');
+const { siteFile } = require('./_site');   // index.html is served without the SRI attributes (the library is a test double here)
 const fs = require('fs'), path = require('path');
 const FAKE = fs.readFileSync(TESTS + '/fake-supabase.js', 'utf8');
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.json':'application/json', '.webmanifest':'application/manifest+json' };
@@ -41,7 +42,7 @@ const ADDRESSES = [
         let p = u.pathname.slice(BASE.length); if (p === '') p = 'index.html';
         const f = path.join(ROOT, decodeURIComponent(p));
         if (!f.startsWith(ROOT) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
-        return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+        return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: siteFile(f) });
       }
       if (/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/.test(u.href)) return route.fulfill({ status: 200, contentType: 'application/javascript', body: FAKE });
       return route.abort();

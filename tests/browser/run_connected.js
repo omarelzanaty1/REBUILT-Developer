@@ -2,6 +2,7 @@
 // Checks real flows end to end: sign-up/confirm/sign-in, onboarding commit, habit/goal sync,
 // undo-delete ordering, reload persistence, password change, recovery (request, ready, expired), sign-out.
 const { launch, ROOT, OUT, TESTS } = require('./_env');
+const { siteFile } = require('./_site');   // index.html is served without the SRI attributes (the library is a test double here)
 const fs = require('fs'), path = require('path');
 const FAKE = fs.readFileSync(TESTS + '/fake-supabase.js', 'utf8');
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.json':'application/json', '.webmanifest':'application/manifest+json' };
@@ -19,7 +20,7 @@ const EMAIL = 'omar.test@example.com', PW1 = 'secret123', PW2 = 'newsecret456';
     let p = decodeURIComponent(u.pathname.slice('/rebuilt0.4'.length)); if (p === '' || p === '/') p = '/index.html';
     const f = path.join(ROOT, p);
     if (!f.startsWith(ROOT) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
-    return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+    return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: siteFile(f) });
   };
   const browser = await launch();
 

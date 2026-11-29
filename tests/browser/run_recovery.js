@@ -3,6 +3,7 @@
 // This is a LOCAL SIMULATION: it proves what the app asks for and how it behaves when each answer comes back.
 // It cannot prove what the real Supabase project is configured to do — that is checked separately (logs / dashboard).
 const { launch, ROOT, OUT, TESTS } = require('./_env');
+const { siteFile } = require('./_site');   // index.html is served without the SRI attributes (the library is a test double here)
 const fs = require('fs'), path = require('path');
 const FAKE = fs.readFileSync(TESTS + '/fake-supabase.js', 'utf8');
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.json':'application/json', '.webmanifest':'application/manifest+json' };
@@ -44,7 +45,7 @@ const SEED = { users: [{ id: 'u-seed', email: EMAIL, password: PW1, name: 'عم�
         if (p === '' || p === 'index.html') p = 'index.html';
         const f = path.join(ROOT, decodeURIComponent(p));
         if (!f.startsWith(ROOT) || !fs.existsSync(f)) return route.fulfill({ status: 404, body: 'nf' });
-        return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
+        return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: siteFile(f) });
       }
       if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') { s.localhostHits.push(u.href); return route.abort('connectionrefused'); }
       if (/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js/.test(u.href)) return route.fulfill({ status: 200, contentType: 'application/javascript', body: FAKE });

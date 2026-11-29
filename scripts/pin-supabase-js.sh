@@ -9,9 +9,9 @@
 # an integrity hash makes the browser refuse any other bytes.
 #
 # NEEDS the network (npm registry + cdn.jsdelivr.net) and: npm, tar, openssl, curl, python3.
-# It was NOT possible to run it where the Phase-3 work was done (no route to those hosts), which is why the tag in
-# index.html is still unpinned and tests/strict.test.js lists it as a known gap (a todo()). Run it from a machine
-# with internet, review the diff of index.html, run `npm test` and `bash tests/browser/run-all.sh`, then commit.
+# index.html is pinned (see tests/strict.test.js and tests/browser/run_sri.js). To MOVE the pin to another version: run this
+# from a machine with internet, review the diff of index.html, run `npm test` and `bash tests/browser/run-all.sh`, then commit.
+# `--check` is the periodic proof that the CDN still serves the pinned bytes (nothing is rewritten).
 #
 # What it refuses to do: guess a version, guess a hash, or write a hash it did not compute from the bytes.
 # The hash is of the file the CDN actually serves (so the browser's check passes), and it must equal the hash of
@@ -77,6 +77,6 @@ if len(pat.findall(s)) != 1:
 open(path, "w", encoding="utf-8").write(pat.sub(lambda m: new, s))
 PY
 echo "pinned: $new"
-echo "next: the browser suites serve a fake library in place of this file; the browser would now refuse it (integrity mismatch),"
-echo "      so first make the runners serve index.html without the integrity attribute, then:"
+echo "next: the browser suites serve a fake library in place of this file and strip the integrity attribute for it (tests/browser/_site.js);"
+echo "      tests/browser/run_sri.js keeps the attribute and asks the real browser. Then:"
 echo "      npm test && bash tests/browser/run-all.sh   — review the diff of index.html, and commit."

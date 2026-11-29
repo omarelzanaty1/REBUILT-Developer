@@ -16,6 +16,7 @@
    endpoint the app asks for; the client library itself is the in-page test double (tests/browser/fake-supabase.js). */
 "use strict";
 const https = require("https"), fs = require("fs"), path = require("path"), crypto = require("crypto"), cp = require("child_process");
+const { siteFile } = require("./_site");
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 const SITE_HOST = "omarelzanaty1.github.io", SITE_BASE = "/REBUILT-Developer/";
@@ -86,7 +87,7 @@ async function start(opts) {
       let rel = decodeURIComponent(url.pathname.slice(SITE_BASE.length)); if (rel === "" || rel.endsWith("/")) rel += "index.html";
       const file = path.join(st.dir, rel);
       if (!file.startsWith(st.dir) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return finish(404, { "content-type": "text/html" }, "<h1>404</h1>");
-      const body = fs.readFileSync(file);
+      const body = siteFile(file);   // index.html without the SRI attributes: the library is the in-page test double
       const etag = '"' + crypto.createHash("md5").update(body).digest("hex").slice(0, 16) + '"';
       const headers = { "content-type": MIME[path.extname(file)] || "application/octet-stream", "cache-control": "max-age=" + st.maxAge, etag, "last-modified": fs.statSync(file).mtime.toUTCString(), "access-control-allow-origin": "*" };
       if (req.headers["if-none-match"] === etag) return finish(304, headers, "");

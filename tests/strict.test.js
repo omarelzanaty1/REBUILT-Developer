@@ -11,8 +11,8 @@
      3. A failed or partial LOAD is an error, never an empty list; the local copy is never the data source.
      4. A configured backend that cannot be reached never turns into the device-only local sign-in.
      5. Big tables are read completely (Supabase cuts one answer at a fixed number of rows).
-     6. supabase-js is pinned to one exact version with an integrity hash (a KNOWN GAP while the version
-        and its hash cannot be fetched: see scripts/pin-supabase-js.sh).
+     6. supabase-js is pinned to one exact version with an integrity hash (scripts/pin-supabase-js.sh;
+        the browser's own verdict on the hash is tests/browser/run_sri.js).
 
    Everything runs against stand-ins: what is proved is what the app DOES with an error, not what the real
    service answers. See docs/ENVIRONMENTS.md.
@@ -1019,7 +1019,7 @@ test("as shipped: stable keeps the production project and keeps its old fallback
    6. The library is pinned
    ============================================================ */
 
-todo("index.html loads ONE exact supabase-js version with an integrity hash (no floating @2)", () => {
+test("index.html loads ONE exact supabase-js version with an integrity hash (no floating @2)", () => {
   const html = read("index.html");
   const tags = html.match(/<script[^>]*supabase-js[^>]*>/g) || [];
   assert.strictEqual(tags.length, 1, "exactly one supabase-js script tag");
